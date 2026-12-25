@@ -1,0 +1,126 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+
+interface Hook {
+  protexTest: { types: string[]; probe(t: string): { error?: string; glError: number; range: [number, number] } }
+}
+async function open(page: Page) {
+  const problems: string[] = []
+  page.on('pageerror', (e) => problems.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()))
+  await page.goto('/')
+  await page.locator('.node').first().waitFor()
+  return problems
+}
+const newGraph = (page: Page, value: string) => page.locator('#examples').selectOption(value)
+async function add(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Add a node' }).click()
+  await page.locator('#quick-search').fill(name)
+  await page.keyboard.press('Enter')
+}
+
+test('every node compiles and gives finite values', async ({ page }) => {
+  await open(page)
+  const types = await page.evaluate(() => (window as unknown as Hook).protexTest.types)
+  expect(types.length).toBeGreaterThan(55)
+  const bad: string[] = []
+  for (const t of types) {
+    const r = await page.evaluate((x) => (window as unknown as Hook).protexTest.probe(x), t)
+    if (r.error || r.glError || !Number.isFinite(r.range[0]) || !Number.isFinite(r.range[1]) || (r.range[0] === r.range[1])) bad.push(`${t}: ${JSON.stringify(r)}`)
+  }
+  // Only the flat-colour nodes are allowed to be uniform.
+  expect(bad.filter((b) => !b.startsWith('value:'))).toEqual([])
+})
+
+test('nodes can be added, linked, undone and restored after a reload', async ({ page }) => {
+  const problems = await open(page)
+  await newGraph(page, '0')
+  await expect(page.locator('.node')).toHaveCount(0)
+  await add(page, 'voronoi')
+  await expect(page.locator('.node')).toHaveCount(1)
+  // With a node selected, the library adds the next one already connected.
+  await page.locator('.library').getByRole('button', { name: 'Invert', exact: true }).click()
+  await expect(page.locator('.react-flow__edge')).toHaveCount(1)
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.node')).toHaveCount(1)
+  await page.keyboard.press('Control+Shift+z')
+  await expect(page.locator('.react-flow__edge')).toHaveCount(1)
+  await page.waitForTimeout(1000)
+  await page.reload()
+  await expect(page.locator('.node')).toHaveCount(2)
+  await expect(page.locator('.react-flow__edge')).toHaveCount(1)
+  expect(problems).toEqual([])
+})
+
+test('dragging a link onto empty space offers a connected node', async ({ page }) => {
+  await open(page)
+  await newGraph(page, '0')
+  await add(page, 'fractal')
+  const h = (await page.locator('.react-flow__handle-right').boundingBox())!
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(h.x + 120, h.y + 60, { steps: 6 })
+  await page.mouse.up()
+  await page.locator('#quick-search').fill('normal map')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.react-flow__edge')).toHaveCount(1)
+})
+
+test('a broken custom shader reports its error and recovers', async ({ page }) => {
+  await open(page)
+  await newGraph(page, '0')
+  await add(page, 'custom glsl')
+  await page.locator('#p-code').fill('vec4 pixel(vec2 uv) { return oops; }')
+  await page.locator('#p-code').blur()
+  await expect(page.locator('.props .error')).toContainText('oops')
+  await page.locator('#p-code').fill('vec4 pixel(vec2 uv) { return vec4(uv, 0.0, 1.0); }')
+  await page.locator('#p-code').blur()
+  await expect(page.locator('.props .error')).toHaveCount(0)
+})
+
+test('a flipbook exports as a PNG of the right size', async ({ page }) => {
+  await open(page)
+  await newGraph(page, '2')
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.locator('#x-frame').selectOption('64')
+  await page.locator('#x-cols').fill('4')
+  await page.locator('#x-rows').fill('2')
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.export footer .primary').click()])
+  expect(file.suggestedFilename()).toBe('Explosion_explosion_4x2.png')
+  const png = await readFile((await file.path())!)
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([256, 128])
+})
+
+test('a picture keeps its colours and orientation through upload and export', async ({ page }) => {
+  await open(page)
+  await newGraph(page, '0')
+  await add(page, 'image')
+  const url = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 64
+    const x = c.getContext('2d')!
+    x.fillStyle = '#ff0000'
+    x.fillRect(0, 0, 64, 32)
+    x.fillStyle = '#0000ff'
+    x.fillRect(0, 32, 64, 32)
+    return c.toDataURL('image/png')
+  })
+  await page.locator('#p-url').setInputFiles({ name: 'flag.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64') })
+  await expect(page.getByRole('button', { name: 'Remove picture' })).toBeVisible()
+  await page.waitForTimeout(500)
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.locator('#x-size').selectOption('256')
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.export footer .primary').click()])
+  const png = (await readFile((await file.path())!)).toString('base64')
+  const px = await page.evaluate(async (b64) => {
+    const i = new Image()
+    i.src = `data:image/png;base64,${b64}`
+    await i.decode()
+    const c = document.createElement('canvas')
+    c.width = c.height = 256
+    const x = c.getContext('2d')!
+    x.drawImage(i, 0, 0)
+    return [i.width, ...x.getImageData(128, 20, 1, 1).data.slice(0, 3), ...x.getImageData(128, 236, 1, 1).data.slice(0, 3)]
+  }, png)
+  expect(px).toEqual([256, 255, 0, 0, 0, 0, 255])
+})
