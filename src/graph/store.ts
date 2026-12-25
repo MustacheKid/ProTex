@@ -118,11 +118,48 @@ export function connect(from: string, out: string, to: string, input: string, re
 export function addNode(type: string, x: number, y: number, link?: QuickAdd['from'], params?: Params) {
   checkpoint()
   const def = NODE_MAP.get(type)!, id = newId()
+  if (type === 'output' && link?.side === 'source') {
+    // A link from a named map tells the Output which map it holds.
+    const from = get().nodes.find((n) => n.id === link.node)
+    const usage = from && isTex(from) ? NODE_MAP.get(from.data.type)!.outputs.find((o) => o.id === link.handle)?.usage : undefined
+    if (usage !== undefined) params = { usage, ...params }
+  }
   const node: TexNode = { id, type: 'tex', position: { x, y }, selected: true, data: { type, params: { ...defaults(type), ...params }, anims: {} } }
   set((s) => ({ nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), node], previewOut: 0 }))
   if (link?.side === 'source' && def.inputs[0]) connect(link.node, link.handle, id, def.inputs[0].id, false)
   if (link?.side === 'target') connect(id, def.outputs[0].id, link.node, link.handle, false)
   return id
+}
+
+/** Links each material map of a node to an Output node, reusing free ones and adding the rest. */
+export function connectOutputs(id: string) {
+  const { nodes, edges } = get(), node = nodes.find((n) => n.id === id)
+  if (!node || !isTex(node)) return
+  const fed = new Map(edges.map((e) => [e.target, e])), existing = nodes.filter(isTex).filter((n) => n.data.type === 'output')
+  const links: Edge[] = [], missing: { out: string; usage: number }[] = [], taken: string[] = []
+  for (const o of NODE_MAP.get(node.data.type)!.outputs) {
+    if (o.usage === undefined) continue
+    const same = existing.filter((n) => n.data.params.usage === o.usage), free = same.find((n) => !fed.has(n.id))
+    if (same.some((n) => fed.get(n.id)?.source === id && fed.get(n.id)?.sourceHandle === o.id)) continue
+    if (same.length && !free) taken.push(o.label)
+    else if (free) links.push(makeEdge(id, o.id, free.id, 'src'))
+    else missing.push({ out: o.id, usage: o.usage })
+  }
+  if (links.length || missing.length) {
+    checkpoint()
+    // Three to a column, moved right until they are clear of other nodes.
+    const top = node.position.y - (Math.min(3, missing.length) - 1) * 82.5, wide = Math.ceil(missing.length / 3) * 190
+    let x = node.position.x + 240
+    while (nodes.some((n) => isTex(n) && n.position.x > x - 130 && n.position.x < x + wide && n.position.y > top - 150 && n.position.y < top + 480)) x += 190
+    const added = missing.map(({ out, usage }, i): TexNode => {
+      const to = newId()
+      links.push(makeEdge(id, out, to, 'src'))
+      return { id: to, type: 'tex', position: { x: x + Math.floor(i / 3) * 190, y: top + (i % 3) * 165 }, data: { type: 'output', params: { ...defaults('output'), usage }, anims: {} } }
+    })
+    set((s) => ({ nodes: [...s.nodes, ...added], edges: [...s.edges, ...links] }))
+  }
+  if (taken.length) notify(`Left alone, because another node already feeds the Output: ${taken.join(', ')}.`)
+  else if (!links.length) notify('Every map already has an Output.')
 }
 
 export function removeSelected() {

@@ -10,8 +10,8 @@ export type Params = Record<string, ParamValue>
 interface ParamBase {
   id: string
   label: string
-  /** Hide the control unless this returns true. */
-  showIf?: (p: Params) => boolean
+  /** Hide the control unless this returns true. `linked` holds the ids of the connected inputs. */
+  showIf?: (p: Params, linked: Set<string>) => boolean
 }
 export type ParamDef = ParamBase &
   (
@@ -41,6 +41,8 @@ export interface OutputDef {
   id: string
   label: string
   kind: 'gray' | 'color' | 'auto'
+  /** Which material map this is, as an index into `USAGE_KEYS`. */
+  usage?: number
 }
 
 export type Category = 'Noise' | 'Pattern' | 'Input' | 'Adjust' | 'Filter' | 'Warp' | 'VFX' | 'Material' | 'Output'
@@ -93,7 +95,7 @@ export const float = (id: string, label: string, def: number, min: number, max: 
 export const int = (id: string, label: string, def: number, min: number, max: number, showIf?: ParamBase['showIf']): ParamDef => ({ kind: 'int', id, label, default: def, min, max, showIf })
 export const bool = (id: string, label: string, def: boolean, showIf?: ParamBase['showIf']): ParamDef => ({ kind: 'bool', id, label, default: def, showIf })
 export const choice = (id: string, label: string, options: string[], def = 0, showIf?: ParamBase['showIf']): ParamDef => ({ kind: 'enum', id, label, options, default: def, showIf })
-export const color = (id: string, label: string, def: Vec3): ParamDef => ({ kind: 'color', id, label, default: def })
+export const color = (id: string, label: string, def: Vec3, showIf?: ParamBase['showIf']): ParamDef => ({ kind: 'color', id, label, default: def, showIf })
 export const seed = (): ParamDef => ({ kind: 'seed', id: 'seed', label: 'Seed', default: 1 })
 export const gray = (id: string, label: string, fallback = 0): InputDef => ({ id, label, kind: 'gray', fallback })
 export const any = (id: string, label: string, fallback = 0): InputDef => ({ id, label, kind: 'any', fallback })

@@ -1,5 +1,5 @@
 import { BLUR } from './generators'
-import { any, bool, choice, float, gray, int, outAuto, outColor, outGray, seed, type InputDef, type NodeDef } from './types'
+import { any, bool, choice, color, float, gray, int, outAuto, outColor, outGray, seed, type InputDef, type NodeDef, type Vec3 } from './types'
 
 const src: InputDef[] = [any('src', 'Image')]
 const SLOPE = `vec2 slope_(vec2 uv) { float e = 1.5 / 512.; return vec2(G_map(uv + vec2(e, 0)) - G_map(uv - vec2(e, 0)), G_map(uv + vec2(0, e)) - G_map(uv - vec2(0, e))) / (2. * e); }`
@@ -326,12 +326,70 @@ export const WARPS: NodeDef[] = [
   },
 ]
 
+/** GLSL for a tangent-space normal (OpenGL, green up) from the height that `read(uv)` returns. */
+const heightNormal = (read: string) => `vec3 heightNormal(vec2 uv, float strength) {
+  vec2 e = 1. / uRes; float a = ${read}(uv + e * vec2(-1, 1)), b = ${read}(uv + e * vec2(0, 1)), c = ${read}(uv + e), d = ${read}(uv + e * vec2(-1, 0)), f = ${read}(uv + e * vec2(1, 0)), g = ${read}(uv - e), h = ${read}(uv + e * vec2(0, -1)), i = ${read}(uv + e * vec2(1, -1));
+  vec2 s = vec2(c + 2. * f + i - a - 2. * d - g, a + 2. * b + c - g - 2. * h - i) / 8. * uRes * strength * .06; return normalize(vec3(-s, 1));
+}`
+
+/** Measured reflectance of clean metals, as sRGB base colours. */
+const METALS: [string, Vec3][] = [
+  ['Gold', [1, 0.889, 0.615]],
+  ['Silver', [0.988, 0.982, 0.962]],
+  ['Aluminium', [0.961, 0.964, 0.966]],
+  ['Iron', [0.774, 0.78, 0.786]],
+  ['Copper', [0.98, 0.819, 0.76]],
+  ['Titanium', [0.762, 0.733, 0.701]],
+  ['Nickel', [0.832, 0.803, 0.752]],
+  ['Cobalt', [0.833, 0.829, 0.818]],
+  ['Platinum', [0.839, 0.819, 0.789]],
+]
+const FIRST_METAL = 2
+
 export const MATERIAL: NodeDef[] = [
+  {
+    type: 'basematerial', label: 'Base material', category: 'Material', keywords: 'pbr preset metal gold silver copper iron plastic dielectric placeholder full',
+    description: 'A complete material from a few settings. Connect a map to any input to use it instead of the flat value.',
+    inputs: [any('basecolor', 'Base colour'), any('normal', 'Normal', 0.5), gray('roughness', 'Roughness'), gray('metallic', 'Metallic'), gray('height', 'Height', 0.5), gray('ao', 'Ambient occlusion', 1), gray('grunge', 'Grunge', 0.5)],
+    // `usage` follows the order of USAGE_KEYS.
+    outputs: [
+      { id: 'basecolor', label: 'Base colour', kind: 'color', usage: 0 }, { id: 'normal', label: 'Normal', kind: 'color', usage: 1 }, { id: 'roughness', label: 'Roughness', kind: 'gray', usage: 2 },
+      { id: 'metallic', label: 'Metallic', kind: 'gray', usage: 3 }, { id: 'height', label: 'Height', kind: 'gray', usage: 4 }, { id: 'ao', label: 'Ambient occlusion', kind: 'gray', usage: 5 },
+    ],
+    params: [
+      choice('preset', 'Preset', ['Custom', 'Non-metal', ...METALS.map(([n]) => n)]),
+      color('tint', 'Base colour', [0.5, 0.5, 0.5], (p, linked) => (p.preset as number) < FIRST_METAL && !linked.has('basecolor')),
+      float('metal', 'Metallic', 0, 0, 1, (p, linked) => p.preset === 0 && !linked.has('metallic')),
+      float('rough', 'Roughness', 0.4, 0, 1, (_, linked) => !linked.has('roughness')),
+      float('grit', 'Grunge amount', 0, 0, 1), int('tiling', 'Grunge tiling', 1, 1, 16), { ...seed(), label: 'Grunge seed', showIf: (_, linked) => !linked.has('grunge') },
+      float('level', 'Height position', 0.5, 0, 1), float('range', 'Height range', 1, 0, 1, (_, linked) => linked.has('height')),
+      float('bump', 'Normal from height', 1, 0, 8, (_, linked) => linked.has('height') && !linked.has('normal')),
+    ],
+    common: `${heightNormal('G_height')}
+      const vec3 METALS[${METALS.length}] = vec3[](${METALS.map(([, c]) => `vec3(${c.map((v) => v.toFixed(3)).join()})`).join()});
+      float smudges(vec2 uv) {
+        float broad = fbm(uv, ivec2(3), 6, .6, 0., seed, 0, 0), streaks = fbm(uv + (broad - .5) * .15, ivec2(5), 6, .55, 0., seed + 40, 0, 2);
+        return sat(.5 + (broad - .5) * 1.3 + (streaks - .5) * .7);
+      }`,
+    frag: `vec4 run(vec2 uv) {
+      bool isMetal = preset >= ${FIRST_METAL};
+      if (uOut == 0) return has_basecolor ? S_basecolor(uv) : vec4(isMetal ? METALS[preset - ${FIRST_METAL}] : tint, 1.);
+      if (uOut == 1) return has_normal ? S_normal(uv) : vec4(heightNormal(uv, bump) * .5 + .5, 1.);
+      if (uOut == 2) {
+        float r = has_roughness ? G_roughness(uv) : rough; if (grit <= 0.) return grey(r);
+        // Grunge varies the roughness around its set value, so the overall finish stays the same.
+        vec2 g = uv * float(tiling); return grey(sat(r + ((has_grunge ? G_grunge(g) : smudges(g)) - .5) * grit));
+      }
+      if (uOut == 3) return grey(has_metallic ? G_metallic(uv) : isMetal ? 1. : preset == 0 ? metal : 0.);
+      if (uOut == 4) return grey(sat(level + (G_height(uv) - .5) * range));
+      return grey(G_ao(uv));
+    }`,
+  },
   {
     type: 'normal', label: 'Normal map', category: 'Material', keywords: 'height bump relief', description: 'Turns a height map into a normal map.', inputs: [gray('src', 'Height', 0.5)], outputs: outColor,
     params: [float('strength', 'Strength', 1, 0, 8), choice('format', 'Green channel', ['OpenGL (up)', 'DirectX (down)'])],
-    frag: `vec4 run(vec2 uv) { vec2 e = 1. / uRes; float a = G_src(uv + e * vec2(-1, 1)), b = G_src(uv + e * vec2(0, 1)), c = G_src(uv + e), d = G_src(uv + e * vec2(-1, 0)), f = G_src(uv + e * vec2(1, 0)), g = G_src(uv - e), h = G_src(uv + e * vec2(0, -1)), i = G_src(uv + e * vec2(1, -1));
-      vec2 s = vec2(c + 2. * f + i - a - 2. * d - g, a + 2. * b + c - g - 2. * h - i) / 8. * uRes * strength * .06; vec3 n = normalize(vec3(-s, 1)); if (format == 1) n.y = -n.y; return vec4(n * .5 + .5, 1.); }`,
+    common: heightNormal('G_src'),
+    frag: `vec4 run(vec2 uv) { vec3 n = heightNormal(uv, strength); if (format == 1) n.y = -n.y; return vec4(n * .5 + .5, 1.); }`,
   },
   {
     type: 'ao', label: 'Ambient occlusion', category: 'Material', keywords: 'shadow cavity crevice', description: 'Soft shadows in the crevices of a height map.', inputs: [gray('src', 'Height', 0.5)], outputs: outGray,

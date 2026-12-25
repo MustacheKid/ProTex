@@ -66,6 +66,24 @@ test('dragging a link onto empty space offers a connected node', async ({ page }
   await expect(page.locator('.react-flow__edge')).toHaveCount(1)
 })
 
+test('a base material feeds a full set of Output nodes', async ({ page }) => {
+  const problems = await open(page)
+  await newGraph(page, '0')
+  await add(page, 'base material')
+  await expect(page.locator('#p-tint')).toBeVisible()
+  await page.locator('#p-preset').selectOption({ label: 'Gold' })
+  await expect(page.locator('#p-tint')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Connect to Output nodes' }).click()
+  for (const u of ['basecolor', 'normal', 'roughness', 'metallic', 'height', 'ao']) await expect(page.locator(`.node[data-usage=${u}]`)).toHaveCount(1)
+  await expect(page.locator('.react-flow__edge')).toHaveCount(6)
+  // A second press finds everything in place, and one undo removes the lot.
+  await page.getByRole('button', { name: 'Connect to Output nodes' }).click()
+  await expect(page.locator('.node')).toHaveCount(7)
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.node')).toHaveCount(1)
+  expect(problems).toEqual([])
+})
+
 test('a broken custom shader reports its error and recovers', async ({ page }) => {
   await open(page)
   await newGraph(page, '0')
