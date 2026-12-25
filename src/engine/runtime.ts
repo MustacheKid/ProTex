@@ -1,6 +1,6 @@
 import { frameTime, type DocEdge, type DocNode } from '../graph/doc'
 import { docEdges, docNodes, isTex, state, useStore, type AppNode } from '../graph/store'
-import { NODE_MAP } from '../nodes'
+import { defaults, NODE_MAP } from '../nodes'
 import { USAGE_KEYS, type Usage } from '../nodes/filters'
 import type { Surface } from '../nodes/types'
 import { Evaluator } from './evaluator'
@@ -167,4 +167,18 @@ export function probe(type: string): { error?: string; glError: number; range: [
   const glError = g.gl.getError()
   ev.dispose()
   return { error: e.error, glError, range: [lo, hi] }
+}
+
+/** Renders a small graph away from the document and returns its first node as a picture. Draws the menu thumbnails. */
+export function draw(nodes: Pick<DocNode, 'id' | 'type' | 'params'>[], edges: (Omit<DocEdge, 'out'> & { out?: string })[], size: number, px: number): HTMLCanvasElement {
+  const ev = new Evaluator(g), canvas = document.createElement('canvas')
+  canvas.width = canvas.height = px
+  const all = new Map(nodes.map((n) => [n.id, { ...n, x: 0, y: 0, params: { ...defaults(n.type), ...n.params } }]))
+  ev.run(all, edges.map((e) => ({ ...e, out: e.out ?? NODE_MAP.get(all.get(e.from)!.type)!.outputs[0].id })), size, size, 0)
+  const failed = nodes.find((n) => ev.get(n.id)?.error)
+  if (!failed) viewer.thumb(ev.get(nodes[0].id)!.out[0], canvas.getContext('2d', { alpha: false })!)
+  const error = failed && `${failed.type}: ${ev.get(failed.id)!.error}`
+  ev.dispose()
+  if (error) throw new Error(error)
+  return canvas
 }

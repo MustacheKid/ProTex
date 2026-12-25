@@ -31,7 +31,7 @@ input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; backgr
 input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #f4f4f2; }
 .list, .props { scrollbar-width: thin; scrollbar-color: #4a4a4a transparent; }
 
-.app { height: 100%; display: grid; grid-template: 'top top top' 46px 'lib graph view' minmax(0, 46fr) 'lib graph props' minmax(0, 54fr) 'lib time props' 38px / 184px minmax(0, 1fr) 340px; gap: 1px; background: #121212; }
+.app { height: 100%; display: grid; grid-template: 'top top top' 46px 'lib graph view' minmax(0, 46fr) 'lib graph props' minmax(0, 54fr) 'lib time props' 38px / 208px minmax(0, 1fr) 340px; gap: 1px; background: #121212; }
 .top { grid-area: top; display: flex; align-items: center; gap: 14px; padding: 0 12px; background: var(--panel); }
 .top h1 { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
 .top #doc-name { width: 190px; background: none; }
@@ -45,7 +45,8 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bord
 .library .list { overflow-y: auto; padding: 0 8px 16px; flex: 1; }
 .library section { margin-bottom: 8px; }
 .library h2 button { width: 100%; justify-content: flex-start; background: none; font-weight: 600; font-size: 13px; padding: 5px 4px; color: var(--cat); }
-.library .item { display: block; width: 100%; text-align: left; background: none; padding: 4px 8px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; cursor: grab; }
+.library .item { width: 100%; justify-content: flex-start; gap: 10px; text-align: left; white-space: normal; line-height: 1.25; background: none; padding: 3px 4px; cursor: grab; }
+.node-thumb { flex: none; width: 40px; height: 40px; border-radius: 4px; background-color: var(--raise); box-shadow: 0 0 0 1px #111; }
 .library .item:hover { background: var(--raise); }
 .empty, .hint, .about { color: var(--soft); }
 .empty { padding: 8px; }
@@ -135,7 +136,9 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bord
 .quick { position: absolute; width: 260px; background: #2b2b2b; border-radius: 8px; box-shadow: 0 0 0 1px #111, 0 12px 32px rgb(0 0 0 / .55); padding: 6px; }
 .quick input { width: 100%; }
 .quick .list { max-height: 290px; overflow-y: auto; margin-top: 6px; }
-.quick .list button { width: 100%; justify-content: space-between; background: none; padding: 5px 8px; }
+.quick .list button { width: 100%; gap: 10px; background: none; padding: 3px 8px 3px 4px; }
+.quick .list span { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.quick .node-thumb { width: 34px; height: 34px; }
 .quick .list button.on { background: #454545; }
 .quick small { color: var(--cat); font-size: 12px; }
 .export { border: 0; border-radius: 10px; background: #2b2b2b; color: inherit; width: min(520px, 94vw); padding: 20px; box-shadow: 0 0 0 1px #111, 0 20px 60px rgb(0 0 0 / .6); }

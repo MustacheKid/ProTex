@@ -11,6 +11,7 @@ npm install
 npm run dev            # development server
 npm run build          # static site in dist/
 npm run build:single   # one self-contained HTML file in dist-single/
+npm run thumbs         # redraw the node menu's thumbnails (also needs Chromium)
 npm test               # unit tests
 npm run test:e2e       # browser tests (run `npx playwright install chromium` once first)
 ```
@@ -46,3 +47,5 @@ Add an entry to one of the lists in `src/nodes`. This is a complete node:
 ```
 
 For each input `x`, `S_x(uv)` reads colour, `G_x(uv)` reads greyscale and `has_x` says whether it is connected. Settings become uniforms with the same name. Nodes that need several passes use `shaders` and `passes` instead of `frag`; see `blur`. The browser tests compile every node automatically.
+
+The node menu shows a thumbnail of each node. Add a small sample graph for the new node to `scripts/thumbs.mjs`, run `npm run thumbs`, and commit `src/assets`. Do the same when a change alters how a node looks. The thumbnails are drawn ahead of time so that opening the menu costs no GPU work.
