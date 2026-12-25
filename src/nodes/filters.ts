@@ -148,9 +148,9 @@ export const FILTERS: NodeDef[] = [
     }`,
   },
   {
-    type: 'slopeblur', label: 'Slope blur', category: 'Filter', keywords: 'erode chip damage stylized melt', description: 'Drags pixels along the slopes of a map. Chips stone edges and shapes smoke.',
+    type: 'slopeblur', label: 'Slope blur', category: 'Filter', keywords: 'erode chip damage stylized melt min max', description: 'Drags pixels along the slopes of a map. Chips stone edges and shapes smoke.',
     inputs: [any('src', 'Image'), gray('map', 'Slope map', 0.5)], outputs: outAuto,
-    params: [float('intensity', 'Intensity', 0.3, -2, 2), int('samples', 'Samples', 16, 1, 64), choice('mode', 'Mode', ['Average', 'Darkest', 'Lightest'])],
+    params: [float('intensity', 'Intensity', 0.3, -2, 2), int('samples', 'Samples', 16, 1, 64), choice('mode', 'Mode', ['Blur', 'Min', 'Max'])],
     common: SLOPE,
     frag: `vec4 run(vec2 uv) {
       vec4 a = S_src(uv), s = a, lo = a, hi = a; vec2 p = uv;
