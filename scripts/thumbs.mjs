@@ -67,7 +67,7 @@ const SAMPLES = {
 
   blur: compare(n('blur', { radius: 0.05 }, { src: photo })),
   dirblur: n('dirblur', { kind: 1, amount: 0.7 }, { src: photo }),
-  slopeblur: n('slopeblur', { intensity: 2, mode: 1 }, { src: bricks, map: n('fractal', { sx: 6, sy: 6 }) }),
+  slopeblur: n('slopeblur', { strength: 3, mode: 1 }, { src: bricks, map: n('fractal', { sx: 6, sy: 6 }) }),
   sharpen: compare(n('sharpen', { amount: 4, radius: 0.012 }, { src: photo })),
   edge: n('edge', { width: 0.008, gain: 6 }, { src: photo }),
   distance: n('distance', { dist: 0.2 }, { src: star }),

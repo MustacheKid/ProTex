@@ -150,12 +150,17 @@ export const FILTERS: NodeDef[] = [
   {
     type: 'slopeblur', label: 'Slope blur', category: 'Filter', keywords: 'erode chip damage stylized melt min max', description: 'Drags pixels along the slopes of a map. Chips stone edges and shapes smoke.',
     inputs: [any('src', 'Image'), gray('map', 'Slope map', 0.5)], outputs: outAuto,
-    params: [float('intensity', 'Intensity', 0.3, -2, 2), int('samples', 'Samples', 16, 1, 64), choice('mode', 'Mode', ['Blur', 'Min', 'Max'])],
+    params: [int('samples', 'Samples', 8, 1, 32), float('strength', 'Intensity', 10, -16, 16), choice('mode', 'Mode', ['Blur', 'Min', 'Max'])],
     common: SLOPE,
+    // Works like Substance Designer: the picture is warped up the slopes again and again, and warp number i
+    // is laid over the earlier ones at 1/i opacity. Blur therefore averages, while Min and Max fade out.
     frag: `vec4 run(vec2 uv) {
-      vec4 a = S_src(uv), s = a, lo = a, hi = a; vec2 p = uv;
-      for (int i = 0; i < samples; i++) { p -= slope_(p) * intensity * .006 / float(samples); vec4 c = S_src(p); s += c; lo = min(lo, c); hi = max(hi, c); }
-      return mode == 0 ? s / float(samples + 1) : mode == 1 ? lo : hi;
+      vec2 p = uv; vec4 r = vec4(0);
+      for (int i = 1; i <= samples; i++) {
+        p += slope_(p) * strength / (256. * float(samples)); vec4 c = S_src(p);
+        r = i == 1 ? c : mix(r, mode == 0 ? c : mode == 1 ? min(r, c) : max(r, c), 1. / float(i));
+      }
+      return r;
     }`,
   },
   {
