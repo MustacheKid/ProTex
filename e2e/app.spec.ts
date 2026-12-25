@@ -197,6 +197,14 @@ for (const kind of ['mouse', 'touch'] as const) {
       await page.keyboard.press('Control+z')
       await expect(field).toHaveValue(max)
 
+      // A slow device can take over a second to draw the first tap. The pair is still one undo step.
+      await page.waitForTimeout(1000)
+      await page.evaluate(() => addEventListener('input', () => { const end = performance.now() + 1200; while (performance.now() < end); }, { once: true }))
+      await taps([0.7, 0], [0.7, 150])
+      await expect(field).toHaveValue(initial)
+      await page.keyboard.press('Control+z')
+      await expect(field).toHaveValue(max)
+
       // Two quick taps in different places, or two slow ones in the same place, only move the slider.
       await taps([0.3, 0], [0.8, 150])
       const moved = await field.inputValue()

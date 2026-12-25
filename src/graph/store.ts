@@ -67,6 +67,8 @@ export function checkpoint(tag = '') {
   lastTime = now
   if (!merge) set((s) => ({ past: [...s.past.slice(-99), snap()], future: [] }))
 }
+/** Lets the next change join the current undo step however long ago that step began, if its tag matches. */
+export const extendCheckpoint = () => { lastTime = Date.now() }
 export function undo() {
   const { past, future } = get(), prev = past[past.length - 1]
   if (!prev) return
