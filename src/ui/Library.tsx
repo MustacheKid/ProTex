@@ -4,6 +4,7 @@ import { CATEGORIES, NODE_MAP, searchNodes } from '../nodes'
 import type { NodeDef } from '../nodes/types'
 import { CATEGORY_COLOR } from './colors'
 import { DRAG_TYPE } from './Graph'
+import { NodeThumb } from './NodeThumb'
 
 export function Library() {
   const [q, setQ] = useState('')
@@ -31,7 +32,7 @@ export function Library() {
                 <button aria-expanded={open} onClick={() => setClosed((s) => { const n = new Set(s); if (!n.delete(c)) n.add(c); return n })}>{c}</button>
               </h2>
               {open && items.map((n) => (
-                <button key={n.type} className="item" title={n.description} draggable onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, n.type)} onClick={() => add(n)}>{n.label}</button>
+                <button key={n.type} className="item" title={n.description} draggable onDragStart={(e) => e.dataTransfer.setData(DRAG_TYPE, n.type)} onClick={() => add(n)}><NodeThumb type={n.type} /><span>{n.label}</span></button>
               ))}
             </section>
           )
@@ -80,7 +81,7 @@ export function QuickAdd() {
         <div className="list" ref={list}>
           {found.map((n, i) => (
             <button key={n.type} className={i === at ? 'on' : ''} onPointerMove={() => setAt(i)} onClick={() => pick(n)} style={{ '--cat': CATEGORY_COLOR[n.category] } as React.CSSProperties}>
-              <span>{n.label}</span><small>{n.category}</small>
+              <NodeThumb type={n.type} /><span>{n.label}</span><small>{n.category}</small>
             </button>
           ))}
           {!found.length && <p className="empty">Nothing matches.</p>}

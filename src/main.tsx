@@ -2,7 +2,7 @@ import '@fontsource-variable/geist/wght.css'
 import '@xyflow/react/style.css'
 import './styles.css'
 import { createRoot } from 'react-dom/client'
-import { start, probe } from './engine/runtime'
+import { draw, probe, start } from './engine/runtime'
 import { restore, autosave } from './graph/files'
 import { openDoc, toDoc, useStore } from './graph/store'
 import { EXAMPLES } from './graph/examples'
@@ -36,5 +36,5 @@ async function boot() {
 }
 void boot()
 
-// Used by the browser tests to check that every shader compiles and gives sane values.
-Object.assign(window, { protexTest: { types: NODES.map((n) => n.type), probe } })
+// Used by the browser tests to check that every shader compiles and gives sane values, and by scripts/thumbs.mjs.
+Object.assign(window, { protexTest: { types: NODES.map((n) => n.type), probe, draw } })

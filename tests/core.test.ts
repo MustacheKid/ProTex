@@ -1,5 +1,6 @@
 import { unzlibSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
+import sheet from '../src/assets/thumbs.json'
 import { sampleCurve, sampleGradient } from '../src/engine/lut'
 import { encodePng } from '../src/engine/png'
 import { ease, evaluationOrder, frameTime, parseDoc, resolveParams, wouldCycle } from '../src/graph/doc'
@@ -54,6 +55,9 @@ describe('nodes', () => {
   it('have unique types, ports and settings', () => {
     expect(new Set(NODES.map((n) => n.type)).size).toBe(NODES.length)
     for (const n of NODES) for (const l of [n.inputs, n.outputs, n.params]) expect(new Set(l.map((x) => x.id)).size, n.type).toBe(l.length)
+  })
+  it('all have a menu thumbnail (if this fails, run `npm run thumbs`)', () => {
+    expect(sheet.types).toEqual(NODES.map((n) => n.type))
   })
   it('are found by name first, then by keyword', () => {
     expect(searchNodes('blur')[0].type).toBe('blur')
