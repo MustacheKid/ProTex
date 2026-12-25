@@ -19,6 +19,7 @@ npm run test:e2e       # browser tests (run `npx playwright install chromium` on
 
 - **Over 60 nodes**: tiling noise, patterns, a tile sampler, blending and colour, blurs, distance fields, flood fill, reaction diffusion, warps, flow maps, lightning, dissolve, normal, AO and curvature. Base material gives a full set of PBR maps from a preset or a few settings. A custom GLSL node covers the rest.
 - **Animation**: the diamond beside any numeric setting animates it over the timeline. Noise `Evolution` from 0 to 1 loops seamlessly.
+- **Sliders**: double-click or double-tap one to put it back to its default. Undo brings the old value back.
 - **Preview**: 2D with tiling, channels and pixel values. 3D with displacement and physically based lighting.
 - **Export**: 8 or 16-bit PNG maps up to your GPU's limit, frame sequences, and flipbook sheets with optional RGBA packing.
 - **Files**: graphs save as `.protex.json` with pictures embedded. Your current graph is also kept in the browser between visits.

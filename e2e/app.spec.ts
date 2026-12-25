@@ -142,3 +142,44 @@ test('a picture keeps its colours and orientation through upload and export', as
   }, png)
   expect(px).toEqual([256, 255, 0, 0, 0, 0, 255])
 })
+
+for (const kind of ['mouse', 'touch'] as const) {
+  test.describe(`sliders with ${kind}`, () => {
+    test.use({ hasTouch: kind === 'touch' })
+    test('double-tapping resets the value, and undo brings it back', async ({ page }) => {
+      await open(page)
+      await newGraph(page, '0')
+      await add(page, 'voronoi')
+      const slider = page.locator('.props .slide input[type=range]').first(), field = page.locator('.props .slide .num').first()
+      const initial = await field.inputValue(), max = (await slider.getAttribute('max'))!
+      expect(max).not.toBe(initial)
+      const set = async () => { await field.fill(max); await field.press('Enter'); await expect(field).toHaveValue(max); await page.waitForTimeout(1000) }
+      const box = (await slider.boundingBox())!, y = box.y + box.height / 2
+      // Sent with explicit times, because software rendering is too slow to tap twice quickly in real time.
+      const cdp = await page.context().newCDPSession(page)
+      const taps = async (...at: [f: number, ms: number][]) => {
+        const start = Date.now() / 1000
+        await Promise.all(at.flatMap(([f, ms]) => {
+          const x = box.x + box.width * f, t = start + ms / 1000
+          return kind === 'touch'
+            ? [cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }], timestamp: t }), cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp: t + 0.05 })]
+            : (['mousePressed', 'mouseReleased'] as const).map((type, i) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, timestamp: t + i * 0.05 }))
+        }))
+        await page.waitForTimeout(600)
+      }
+
+      await set()
+      await taps([0.7, 0], [0.7, 150])
+      await expect(field).toHaveValue(initial)
+      await page.keyboard.press('Control+z')
+      await expect(field).toHaveValue(max)
+
+      // Two quick taps in different places, or two slow ones in the same place, only move the slider.
+      await taps([0.3, 0], [0.8, 150])
+      const moved = await field.inputValue()
+      expect([initial, max]).not.toContain(moved)
+      await taps([0.8, 0], [0.8, 900])
+      await expect(field).toHaveValue(moved)
+    })
+  })
+}

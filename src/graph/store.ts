@@ -41,10 +41,12 @@ interface State extends Snapshot {
   docKey: number
 }
 
+export const DEFAULT_VIEW3D: View3D = { mesh: 'sphere', yaw: 0.35, pitch: 0.3, dist: 3.9, light: 0.9, displace: 0.12, tile: 1, exposure: 1 }
+
 export const useStore = create<State>()(() => ({
   name: 'Untitled', settings: DEFAULT_SETTINGS, nodes: [], edges: [], past: [], future: [],
   frame: 0, playing: false, tab: '3d', view2d: { zoom: 1, x: 0, y: 0, tile: false, channel: 0 },
-  view3d: { mesh: 'sphere', yaw: 0.35, pitch: 0.3, dist: 3.9, light: 0.9, displace: 0.12, tile: 1, exposure: 1 },
+  view3d: DEFAULT_VIEW3D,
   pinned: null, previewOut: 0, errors: {}, quickAdd: null, exportOpen: false, toast: '', docKey: 0,
 }))
 const { getState: get, setState: set } = useStore
