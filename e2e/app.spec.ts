@@ -32,6 +32,25 @@ test('every node compiles and gives finite values', async ({ page }) => {
   expect(bad.filter((b) => !b.startsWith('value:'))).toEqual([])
 })
 
+test('slope blur blends its warps like Substance Designer', async ({ page }) => {
+  await open(page)
+  // A left-to-right ramp as both picture and map: every warp moves the same distance up the slope,
+  // so each expected value can be worked out by hand.
+  const value = (mode: number, strength: number) => page.evaluate(([mode, strength]) => {
+    type Draw = (n: { id: string; type: string; params: object }[], e: { from: string; to: string; in: string }[], size: number, px: number) => HTMLCanvasElement
+    const { draw } = (window as unknown as { protexTest: { draw: Draw } }).protexTest
+    const c = draw([{ id: 's', type: 'slopeblur', params: { samples: 4, strength, mode } }, { id: 'g', type: 'gradient', params: {} }], [{ from: 'g', to: 's', in: 'src' }, { from: 'g', to: 's', in: 'map' }], 256, 256)
+    return c.getContext('2d')!.getImageData(128, 128, 1, 1).data[0]
+  }, [mode, strength])
+  const start = 128, step = 16 // 64 / 256 of the width, over 4 samples, in 8-bit levels.
+  const near = async (mode: number, strength: number, steps: number) => expect(Math.abs((await value(mode, strength)) - (start + steps * step))).toBeLessThanOrEqual(2)
+  await near(0, 64, 2.5)
+  await near(1, 64, 1)
+  await near(2, 64, 2.5)
+  await near(1, -64, -2.5)
+  await near(2, -64, -1)
+})
+
 test('nodes can be added, linked, undone and restored after a reload', async ({ page }) => {
   const problems = await open(page)
   await newGraph(page, '0')
