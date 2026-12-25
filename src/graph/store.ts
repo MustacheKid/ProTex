@@ -1,6 +1,6 @@
 import type { Edge, EdgeChangeset, Node, NodeChangeset } from '@xyflow/react'
 import { create } from 'zustand'
-import { NODE_MAP, defaults } from '../nodes'
+import { NODE_MAP, defaults, fits, portsFit } from '../nodes'
 import type { Params, ParamValue } from '../nodes/types'
 import type { View2D, View3D } from '../engine/viewer'
 import { DEFAULT_SETTINGS, layout, wouldCycle, type Anim, type Doc, type DocEdge, type DocNode, type Settings } from './doc'
@@ -108,18 +108,33 @@ export function onNodesChange(changes: NodeChangeset<AppNode>) {
 }
 export const onEdgesChange = (c: EdgeChangeset) => set((s) => ({ edges: c.applyTo(s.edges) }))
 
-export function canConnect(from: string | null, to: string | null) {
-  return !!from && !!to && from !== to && !wouldCycle(docEdges(get().edges), from, to)
+const typeOf = (id: string) => {
+  const n = get().nodes.find((x) => x.id === id)
+  return n && isTex(n) ? n.data.type : ''
+}
+export function canConnect(from: string | null, out: string | null | undefined, to: string | null, input: string | null | undefined) {
+  return !!from && !!out && !!to && !!input && from !== to && portsFit(typeOf(from), out, typeOf(to), input) && !wouldCycle(docEdges(get().edges), from, to)
 }
 export function connect(from: string, out: string, to: string, input: string, record = true) {
-  if (!canConnect(from, to)) return
+  if (!canConnect(from, out, to, input)) return
   if (record) checkpoint()
   set((s) => ({ edges: [...s.edges.filter((e) => !(e.target === to && e.targetHandle === input)), makeEdge(from, out, to, input)] }))
 }
 
+/** The port of a new node that a dragged link would join, or undefined when none fits. */
+export function linkPort(link: NonNullable<QuickAdd['from']>, type: string): string | undefined {
+  const from = NODE_MAP.get(typeOf(link.node)), def = NODE_MAP.get(type)!
+  if (link.side === 'source') {
+    const out = from?.outputs.find((o) => o.id === link.handle)
+    return out && def.inputs.find((i) => fits(out, i))?.id
+  }
+  const input = from?.inputs.find((i) => i.id === link.handle)
+  return input && def.outputs.find((o) => fits(o, input))?.id
+}
+
 export function addNode(type: string, x: number, y: number, link?: QuickAdd['from'], params?: Params) {
   checkpoint()
-  const def = NODE_MAP.get(type)!, id = newId()
+  const id = newId()
   if (type === 'output' && link?.side === 'source') {
     // A link from a named map tells the Output which map it holds.
     const from = get().nodes.find((n) => n.id === link.node)
@@ -128,8 +143,8 @@ export function addNode(type: string, x: number, y: number, link?: QuickAdd['fro
   }
   const node: TexNode = { id, type: 'tex', position: { x, y }, selected: true, data: { type, params: { ...defaults(type), ...params }, anims: {} } }
   set((s) => ({ nodes: [...s.nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), node], previewOut: 0 }))
-  if (link?.side === 'source' && def.inputs[0]) connect(link.node, link.handle, id, def.inputs[0].id, false)
-  if (link?.side === 'target') connect(id, def.outputs[0].id, link.node, link.handle, false)
+  const port = link && linkPort(link, type)
+  if (link && port) link.side === 'source' ? connect(link.node, link.handle, id, port, false) : connect(id, port, link.node, link.handle, false)
   return id
 }
 
@@ -173,7 +188,7 @@ export function removeSelected() {
   const bridges: Edge[] = []
   if (gone.size === 1) {
     const id = [...gone][0], inp = edges.find((e) => e.target === id), outs = edges.filter((e) => e.source === id)
-    if (inp) outs.forEach((o) => bridges.push(makeEdge(inp.source, inp.sourceHandle!, o.target, o.targetHandle!)))
+    if (inp) outs.filter((o) => portsFit(typeOf(inp.source), inp.sourceHandle!, typeOf(o.target), o.targetHandle!)).forEach((o) => bridges.push(makeEdge(inp.source, inp.sourceHandle!, o.target, o.targetHandle!)))
   }
   set({ nodes: nodes.filter((n) => !gone.has(n.id)), edges: [...edges.filter((e) => !cut.has(e.id) && !gone.has(e.source) && !gone.has(e.target)), ...bridges] })
 }

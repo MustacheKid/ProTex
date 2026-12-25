@@ -5,8 +5,8 @@ import { sampleCurve, sampleGradient } from '../src/engine/lut'
 import { encodePng } from '../src/engine/png'
 import { ease, evaluationOrder, frameTime, parseDoc, resolveParams, wouldCycle } from '../src/graph/doc'
 import { EXAMPLES } from '../src/graph/examples'
-import { NODES, defaults, searchNodes } from '../src/nodes'
-import { islands } from '../src/nodes/filters'
+import { NODES, defaults, portsFit, searchNodes } from '../src/nodes'
+import { islandAt, islands, numberIslands } from '../src/nodes/flood'
 
 const edge = (from: string, to: string, input = 'src') => ({ from, out: 'out', to, in: input })
 
@@ -63,14 +63,66 @@ describe('nodes', () => {
     expect(searchNodes('blur')[0].type).toBe('blur')
     expect(searchNodes('worley')[0].type).toBe('voronoi')
   })
-  it('flood fill keeps a shape that crosses the border in one piece', () => {
-    const w = 8, h = 4, mask = new Float32Array(w * h * 4)
-    for (const [x, y] of [[0, 1], [7, 1], [6, 1], [3, 2]]) mask[(y * w + x) * 4] = 1
-    const r = islands(mask, w, h), id = (x: number, y: number) => r.info[(y * w + x) * 4]
+  it('link shape data only to the nodes that read it', () => {
+    expect(portsFit('floodfill', 'data', 'floodgradient', 'fill')).toBe(true)
+    expect(portsFit('floodfill', 'rand', 'floodgradient', 'fill')).toBe(false)
+    expect(portsFit('floodfill', 'data', 'blur', 'src')).toBe(false)
+    expect(portsFit('floodfill', 'nope', 'blur', 'src')).toBe(false)
+  })
+})
+
+describe('flood fill', () => {
+  const W = 8, H = 4
+  const fill = (rows: string[]) => {
+    const w = rows[0].length, h = rows.length, mask = new Float32Array(w * h * 4)
+    // Drawn top row first, stored bottom row first.
+    rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') mask[((h - 1 - y) * w + x) * 4] = 1 }))
+    const r = islands(mask, w, h), at = (x: number, y: number) => (h - 1 - y) * w + x
+    return { ...r, id: (x: number, y: number) => islandAt(r.data, at(x, y)), box: (x: number, y: number) => [2, 3].map((k) => (r.data[at(x, y) * 4 + k] % 8192) + 1), u: (x: number, y: number) => r.data[at(x, y) * 4] }
+  }
+  it('keeps a shape that crosses the border in one piece', () => {
+    const r = fill(['........', '...#....', '#.....##', '........'])
     expect(r.count).toBe(2)
-    expect(id(0, 1)).toBe(id(6, 1))
-    expect(id(3, 2)).not.toBe(id(0, 1))
-    expect([6, 7, 0].map((x) => r.info[(w + x) * 4 + 1])).toEqual([0, 0.5, 1])
+    expect(r.id(0, 2)).toBe(r.id(6, 2))
+    expect(r.id(3, 1)).not.toBe(r.id(0, 2))
+    expect(r.box(0, 2)).toEqual([3, 1])
+    expect([6, 7, 0].map((x) => r.u(x, 2) * 3)).toEqual([0.5, 1.5, 2.5].map((v) => expect.closeTo(v)))
+  })
+  it('measures shapes wider than half the picture, and ones with no edge', () => {
+    const r = fill(['.######.', '........', '########', '........'])
+    expect(r.box(1, 0)).toEqual([6, 1])
+    expect(r.u(6, 0)).toBeCloseTo(5.5 / 6)
+    expect(r.box(0, 2)).toEqual([W, 1])
+    expect(r.u(7, 2)).toBeCloseTo(7.5 / W)
+  })
+  it('numbers shapes from the top down, and can skip small ones', () => {
+    const s = fill(['..#.....', '........', '.####...', '........']), all = numberIslands(s.data, W, H, 0, false), big = numberIslands(s.data, W, H, 0.3, false)
+    expect([all[(3 * W + 2) * 4], all[(W + 2) * 4]]).toEqual([1, 2])
+    expect([big[(3 * W + 2) * 4], big[(W + 2) * 4]]).toEqual([0, 1])
+    expect(numberIslands(s.data, W, H, 0, true)[(3 * W + 2) * 4]).toBe(0.5)
+  })
+  it('stores more numbers than fit in one channel', () => {
+    const w = 128, mask = new Float32Array(w * w * 4)
+    for (let y = 0; y < w; y += 2) for (let x = 0; x < w; x += 2) mask[(y * w + x) * 4] = 1
+    const r = islands(mask, w, w), ids = new Set<number>()
+    for (let i = 0; i < w * w; i++) ids.add(islandAt(r.data, i))
+    expect([r.count, ids.size]).toEqual([4096, 4097])
+  })
+  it('gives a shape the same id at every resolution', () => {
+    const ids = [256, 512, 1024].map((w) => {
+      const mask = new Float32Array(w * w * 4)
+      // Bricks with rounded ends in offset rows, some of them crossing the border.
+      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+        const v = ((y + 0.5) / w) * 6, row = Math.floor(v), u = ((x + 0.5) / w) * 4 + (row % 2) / 2
+        if (Math.hypot(Math.max(0, Math.abs((u % 1) - 0.5) - 0.2) * 1.5, (v % 1) - 0.5) < 0.38) mask[(y * w + x) * 4] = 1
+      }
+      const r = islands(mask, w, w), found = new Set<number>()
+      for (let i = 0; i < w * w; i++) found.add(islandAt(r.data, i))
+      return [...found].sort((a, b) => a - b)
+    })
+    expect(ids[0]).toHaveLength(25)
+    expect(ids[1]).toEqual(ids[0])
+    expect(ids[2]).toEqual(ids[0])
   })
 })
 

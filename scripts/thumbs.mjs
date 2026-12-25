@@ -18,6 +18,9 @@ const dome = n('shape', { kind: 7, w: 0.9, h: 0.9 })
 const bricks = n('bricks', { cols: 2, rows: 4, bevel: 0.2, gap: 0.1 })
 const checker = n('checker', { sx: 6, sy: 6 })
 const domes = n('scatter', { nx: 3, ny: 3, pos: 0, scaleR: 0, lum: 0, scale: 0.95 }, { pattern: n('shape', { kind: 7, w: 1, h: 1 }) })
+const cells = n('invert', {}, { src: n('voronoi', { sx: 4, sy: 4, crack: 0.05 }, {}, 'edge') })
+/** Flood fill's Shape data output, for the nodes that read it. */
+const shapes = n('floodfill', {}, { src: cells }, 'data')
 const FIRE = [{ t: 0, c: [0.03, 0.02, 0.06, 1] }, { t: 0.4, c: [0.6, 0.1, 0.08, 1] }, { t: 0.7, c: [1, 0.5, 0.1, 1] }, { t: 1, c: [1, 0.95, 0.7, 1] }]
 /** The untouched picture on the left and the result on the right, for changes that are hard to see alone. */
 const compare = (after, before = photo) => code('return abs(uv.x - .5) < .012 ? vec4(1) : uv.x < .5 ? A(uv) : B(uv);', before, after)
@@ -71,12 +74,21 @@ const SAMPLES = {
   sharpen: compare(n('sharpen', { amount: 4, radius: 0.012 }, { src: photo })),
   edge: n('edge', { width: 0.008, gain: 6 }, { src: photo }),
   distance: n('distance', { dist: 0.2 }, { src: star }),
-  floodfill: n('floodfill', {}, { src: n('invert', {}, { src: n('voronoi', { sx: 4, sy: 4, crack: 0.05 }, {}, 'edge') }) }),
+  floodfill: n('floodfill', {}, { src: cells }),
   kuwahara: compare(n('kuwahara', { radius: 12, spacing: 2.5 }, { src: grainy }), grainy),
   halftone: n('halftone', { scale: 14 }, { src: photo }),
   pixelate: n('pixelate', { cells: 10 }, { src: photo }),
   chroma: n('chroma', { amount: 0.05, kind: 1 }, { src: n('text', { text: 'A', size: 0.95 }) }),
   reaction: n('reaction', { detail: 80 }, { src: noise }),
+
+  floodgradient: n('floodgradient', {}, { fill: shapes }),
+  floodrandom: n('floodrandom', { lo: 0.1, seed: 3 }, { fill: shapes }),
+  floodcolor: n('floodcolor', {}, { fill: shapes }),
+  floodsample: n('floodsample', {}, { fill: shapes, src: photo }),
+  floodsize: n('levels', { hi: 0.4 }, { src: n('floodsize', {}, { fill: shapes }) }),
+  floodposition: n('floodposition', {}, { fill: shapes }),
+  floodindex: n('floodindex', {}, { fill: shapes }),
+  floodmapper: n('floodmapper', { fit: 1, angleR: 1, lum: 0.4 }, { fill: shapes, p1: star }),
 
   transform: n('transform', { angle: 20, scale: 0.6, tile: false }, { src: photo }),
   warp: n('warp', { intensity: 3 }, { src: checker, map: n('fractal', { sx: 2, sy: 2, oct: 2, contrast: 2 }) }),

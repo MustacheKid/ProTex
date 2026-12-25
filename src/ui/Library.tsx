@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addNode, setState, useStore } from '../graph/store'
+import { addNode, linkPort, setState, useStore } from '../graph/store'
 import { CATEGORIES, NODE_MAP, searchNodes } from '../nodes'
 import type { NodeDef } from '../nodes/types'
 import { CATEGORY_COLOR } from './colors'
@@ -13,8 +13,7 @@ export function Library() {
   const add = (n: NodeDef) => {
     // Clicking adds beside the selected node, already connected where that makes sense.
     const sel = useStore.getState().nodes.find((x) => x.selected && x.type === 'tex')
-    const from = sel && n.inputs.length && sel.type === 'tex' && sel.data.type !== 'output' ? { node: sel.id, handle: '', side: 'source' as const } : undefined
-    if (from && sel?.type === 'tex') from.handle = firstOutput(sel.data.type)
+    const from = sel && n.inputs.length && sel.type === 'tex' && sel.data.type !== 'output' ? NODE_MAP.get(sel.data.type)!.outputs.map((o) => ({ node: sel.id, handle: o.id, side: 'source' as const })).find((l) => linkPort(l, n.type) === n.inputs[0].id) : undefined
     const p = sel?.position ?? centre()
     addNode(n.type, p.x + (sel ? 190 : 0), p.y, from)
   }
@@ -43,7 +42,6 @@ export function Library() {
   )
 }
 
-const firstOutput = (type: string) => NODE_MAP.get(type)!.outputs[0].id
 const centre = () => {
   const m = new DOMMatrix(getComputedStyle(document.querySelector('.react-flow__viewport')!).transform), r = document.querySelector('.graph')!.getBoundingClientRect()
   return { x: (r.width / 2 - m.e) / m.a - 60, y: (r.height / 2 - m.f) / m.a - 70 }
@@ -58,7 +56,7 @@ export function QuickAdd() {
   useEffect(() => { setQ(''); setAt(0) }, [menu])
   useEffect(() => { list.current?.children[at]?.scrollIntoView({ block: 'nearest' }) }, [at])
   if (!menu) return null
-  const found = searchNodes(q).filter((n) => (menu.from?.side === 'source' ? n.inputs.length > 0 : menu.from ? n.type !== 'output' : true))
+  const found = searchNodes(q).filter((n) => !menu.from || (linkPort(menu.from, n.type) !== undefined && (menu.from.side === 'source' || n.type !== 'output')))
   const close = () => setState({ quickAdd: null })
   const pick = (n?: NodeDef) => {
     close()

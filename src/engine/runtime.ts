@@ -154,8 +154,9 @@ export function pick(px: number, py: number): { x: number; y: number; v: number[
 export function probe(type: string): { error?: string; glError: number; range: [number, number] } {
   const ev = new Evaluator(g), def = NODE_MAP.get(type)!
   const mk = (id: string, t: string): DocNode => ({ id, type: t, x: 0, y: 0, params: Object.fromEntries(NODE_MAP.get(t)!.params.map((p) => [p.id, p.default])) as DocNode['params'] })
-  const nodes = new Map([['n', mk('n', type)], ['s', mk('s', type === 'floodfill' ? 'bricks' : 'fractal')], ['c', mk('c', 'image')]])
-  const edges = def.inputs.map((i) => (i.kind === 'any' ? { from: 'c', out: 'out', to: 'n', in: i.id } : { from: 's', out: type === 'floodfill' ? 'height' : 'out', to: 'n', in: i.id }))
+  const nodes = new Map([['n', mk('n', type)], ['s', mk('s', type === 'floodfill' ? 'bricks' : 'fractal')], ['c', mk('c', 'image')], ['b', mk('b', 'bricks')], ['f', mk('f', 'floodfill')]])
+  const edges: DocEdge[] = def.inputs.map((i) => (i.kind === 'data' ? { from: 'f', out: 'data', to: 'n', in: i.id } : i.kind === 'any' ? { from: 'c', out: 'out', to: 'n', in: i.id } : { from: 's', out: type === 'floodfill' ? 'height' : 'out', to: 'n', in: i.id }))
+  edges.push({ from: 'b', out: 'height', to: 'f', in: 'src' })
   ev.run(nodes, edges, 128, 128, 0)
   const e = ev.get('n')!
   let lo = Infinity, hi = -Infinity

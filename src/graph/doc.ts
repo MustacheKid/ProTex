@@ -1,4 +1,4 @@
-import { NODE_MAP, defaults } from '../nodes'
+import { NODE_MAP, defaults, portsFit } from '../nodes'
 import type { ParamDef, Params } from '../nodes/types'
 
 export const EASINGS = ['Linear', 'Ease in', 'Ease out', 'Ease in and out', 'There and back', 'Wave'] as const
@@ -168,7 +168,7 @@ export function parseDoc(input: unknown): Doc {
   const byId = new Map(nodes.map((n) => [n.id, NODE_MAP.get(n.type)!]))
   const edges: DocEdge[] = []
   for (const e of d.edges) {
-    if (!byId.get(e?.from)?.outputs.some((o) => o.id === e.out) || !byId.get(e?.to)?.inputs.some((i) => i.id === e.in)) continue
+    if (!portsFit(byId.get(e?.from)?.type ?? '', e?.out, byId.get(e?.to)?.type ?? '', e?.in)) continue
     if (edges.some((x) => x.to === e.to && x.in === e.in) || wouldCycle(edges, e.from, e.to)) continue
     edges.push({ from: e.from, out: e.out, to: e.to, in: e.in })
   }
