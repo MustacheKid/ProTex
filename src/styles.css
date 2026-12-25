@@ -23,7 +23,7 @@ button.primary:hover:not(:disabled) { background: #fff; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 input[type=color] { width: 44px; height: 28px; padding: 2px; }
 input[type=checkbox], input[type=radio] { accent-color: #e9e9e7; width: 16px; height: 16px; margin: 0; }
-input[type=range] { appearance: none; width: 100%; height: 20px; margin: 0; background: none; cursor: pointer; }
+input[type=range] { appearance: none; width: 100%; height: 20px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
 input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #bdbdb9 var(--p, 0%), #454545 var(--p, 0%)); }
 input[type=range]::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #f4f4f2; }
 input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: #454545; }

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { pick, registerViewport, viewedNode } from '../engine/runtime'
-import { setState, state, useStore } from '../graph/store'
+import { DEFAULT_VIEW3D, setState, state, useStore } from '../graph/store'
 import { NODE_MAP } from '../nodes'
 import type { View3D } from '../engine/viewer'
 import { Icon } from './icons'
+import { Range } from './Range'
 
 const MESHES: [View3D['mesh'], string][] = [['sphere', 'Sphere'], ['plane', 'Plane'], ['cube', 'Cube'], ['cylinder', 'Cylinder'], ['sprite', 'Glow sprite']]
 
@@ -87,12 +88,12 @@ export function Viewport() {
       {tab === '3d' && (
         <div className="bar tune">
           {v3.mesh === 'sprite' ? (
-            <label>Brightness<input id="v-exp" type="range" min={0.1} max={4} step={0.05} value={v3.exposure} onChange={(e) => set3({ exposure: +e.target.value })} /></label>
+            <label>Brightness<Range id="v-exp" min={0.1} max={4} step={0.05} value={v3.exposure} reset={DEFAULT_VIEW3D.exposure} onChange={(exposure) => set3({ exposure })} /></label>
           ) : (
             <>
-              <label>Depth<input id="v-disp" type="range" min={0} max={0.6} step={0.01} value={v3.displace} onChange={(e) => set3({ displace: +e.target.value })} /></label>
-              <label>Repeat<input id="v-tile" type="range" min={1} max={6} step={1} value={v3.tile} onChange={(e) => set3({ tile: +e.target.value })} /></label>
-              <label>Light<input id="v-light" type="range" min={-3.15} max={3.15} step={0.01} value={((v3.light + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI} onChange={(e) => set3({ light: +e.target.value })} /></label>
+              <label>Depth<Range id="v-disp" min={0} max={0.6} step={0.01} value={v3.displace} reset={DEFAULT_VIEW3D.displace} onChange={(displace) => set3({ displace })} /></label>
+              <label>Repeat<Range id="v-tile" min={1} max={6} step={1} value={v3.tile} reset={DEFAULT_VIEW3D.tile} onChange={(tile) => set3({ tile })} /></label>
+              <label>Light<Range id="v-light" min={-3.15} max={3.15} step={0.01} value={((v3.light + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI} reset={DEFAULT_VIEW3D.light} onChange={(light) => set3({ light })} /></label>
             </>
           )}
         </div>

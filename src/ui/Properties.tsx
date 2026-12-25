@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { EASINGS, type Anim } from '../graph/doc'
+import { DEFAULT_SETTINGS, EASINGS, type Anim } from '../graph/doc'
 import { pictureToUrl } from '../graph/files'
 import { connectOutputs, isTex, notify, resetParams, setAnim, setParam, setSettings, setState, useStore, type TexNode } from '../graph/store'
 import { NODE_MAP } from '../nodes'
@@ -7,6 +7,7 @@ import type { CurvePoint, GradientStop, ParamDef, ParamValue, Vec3 } from '../no
 import { sampleCurve, sampleGradient } from '../engine/lut'
 import { CATEGORY_COLOR, fromHex, toHex } from './colors'
 import { Icon } from './icons'
+import { Range } from './Range'
 
 export function NumberField({ id, value, min, max, int, onChange, label }: { id: string; value: number; min: number; max: number; int?: boolean; onChange: (v: number) => void; label: string }) {
   const [text, setText] = useState<string | null>(null)
@@ -21,12 +22,12 @@ export function NumberField({ id, value, min, max, int, onChange, label }: { id:
   )
 }
 
-function Slider({ id, value, min, max, int, onChange, label }: { id: string; value: number; min: number; max: number; int?: boolean; onChange: (v: number) => void; label: string }) {
+function Slider({ id, value, reset, min, max, int, onChange, label }: { id: string; value: number; reset: number; min: number; max: number; int?: boolean; onChange: (v: number) => void; label: string }) {
   // Small ranges near zero get finer control.
   const step = int ? 1 : (max - min) / 1000
   return (
     <div className="slide">
-      <input id={id} type="range" aria-label={label} min={min} max={max} step={step} value={value} style={{ '--p': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties} onChange={(e) => onChange(+e.target.value)} />
+      <Range id={id} aria-label={label} min={min} max={max} step={step} value={value} reset={reset} style={{ '--p': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties} onChange={onChange} />
       <NumberField id={`${id}-n`} label={`${label} value`} {...{ value, min, max, int, onChange }} />
     </div>
   )
@@ -127,18 +128,19 @@ function Control({ node, def }: { node: TexNode; def: ParamDef }) {
   const v = node.data.params[def.id], id = `p-${def.id}`, set = (x: ParamValue) => setParam(node.id, def.id, x)
   const anim = node.data.anims[def.id]
   if (def.kind === 'float' || def.kind === 'int') {
+    const far = v === def.max ? def.min : def.max
     const put = (a: Partial<Anim>) => setAnim(node.id, def.id, { ...anim!, ...a })
     return (
       <div className={`row${anim ? ' animated' : ''}`}>
         <div className="head">
           <label htmlFor={id}>{def.label}</label>
-          <button className="icon key" aria-pressed={!!anim} title={anim ? 'Stop animating' : 'Animate over the timeline'} aria-label={`Animate ${def.label}`} onClick={() => setAnim(node.id, def.id, anim ? null : { to: v === def.max ? def.min : def.max, ease: 0 })}><Icon name="anim" /></button>
+          <button className="icon key" aria-pressed={!!anim} title={anim ? 'Stop animating' : 'Animate over the timeline'} aria-label={`Animate ${def.label}`} onClick={() => setAnim(node.id, def.id, anim ? null : { to: far, ease: 0 })}><Icon name="anim" /></button>
         </div>
-        <Slider id={id} label={def.label} value={v as number} min={def.min} max={def.max} int={def.kind === 'int'} onChange={set} />
+        <Slider id={id} label={def.label} value={v as number} reset={def.default} min={def.min} max={def.max} int={def.kind === 'int'} onChange={set} />
         {anim && (
           <div className="anim">
             <label htmlFor={`${id}-to`}>Ends at</label>
-            <Slider id={`${id}-to`} label={`${def.label} end`} value={anim.to} min={def.min} max={def.max} int={def.kind === 'int'} onChange={(to) => put({ to })} />
+            <Slider id={`${id}-to`} label={`${def.label} end`} value={anim.to} reset={far} min={def.min} max={def.max} int={def.kind === 'int'} onChange={(to) => put({ to })} />
             <label htmlFor={`${id}-ease`}>Motion</label>
             <select id={`${id}-ease`} value={anim.ease} onChange={(e) => put({ ease: +e.target.value })}>{EASINGS.map((n, i) => <option key={n} value={i}>{n}</option>)}</select>
           </div>
@@ -203,11 +205,11 @@ function GraphSettings() {
       <header><h2>Graph</h2></header>
       <p className="about">Select a node to edit it. These settings apply to the whole graph.</p>
       {size('width', 'Width')}{size('height', 'Height')}
-      <div className="row"><div className="head"><label htmlFor="g-frames">Frames</label></div><Slider id="g-frames" label="Frames" value={s.frames} min={1} max={128} int onChange={(frames) => setSettings({ frames })} /></div>
-      <div className="row"><div className="head"><label htmlFor="g-fps">Frames per second</label></div><Slider id="g-fps" label="Frames per second" value={s.fps} min={1} max={60} int onChange={(fps) => setSettings({ fps })} /></div>
+      <div className="row"><div className="head"><label htmlFor="g-frames">Frames</label></div><Slider id="g-frames" label="Frames" value={s.frames} reset={DEFAULT_SETTINGS.frames} min={1} max={128} int onChange={(frames) => setSettings({ frames })} /></div>
+      <div className="row"><div className="head"><label htmlFor="g-fps">Frames per second</label></div><Slider id="g-fps" label="Frames per second" value={s.fps} reset={DEFAULT_SETTINGS.fps} min={1} max={60} int onChange={(fps) => setSettings({ fps })} /></div>
       <label className="row check" htmlFor="g-loop">Seamless loop<input id="g-loop" type="checkbox" checked={s.loop} onChange={(e) => setSettings({ loop: e.target.checked })} /></label>
       <dl className="keys">
-        {[['Add a node', 'Space or double-click'], ['Pan', 'Right or middle drag'], ['Show in 2D', 'Double-click a node'], ['Duplicate', 'Ctrl D'], ['Copy, paste', 'Ctrl C, Ctrl V'], ['Frame nodes', 'Ctrl G'], ['Fit the graph', 'F'], ['Play', 'P']].map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}
+        {[['Add a node', 'Space or double-click'], ['Pan', 'Right or middle drag'], ['Show in 2D', 'Double-click a node'], ['Reset a slider', 'Double-click or double-tap'], ['Duplicate', 'Ctrl D'], ['Copy, paste', 'Ctrl C, Ctrl V'], ['Frame nodes', 'Ctrl G'], ['Fit the graph', 'F'], ['Play', 'P']].map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}
       </dl>
     </>
   )
