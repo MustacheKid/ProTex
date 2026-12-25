@@ -17,7 +17,7 @@ npm run test:e2e       # browser tests (run `npx playwright install chromium` on
 
 ## What it does
 
-- **Over 60 nodes**: tiling noise, patterns, a tile sampler, blending and colour, blurs, distance fields, flood fill, reaction diffusion, warps, flow maps, lightning, dissolve, normal, AO and curvature. A custom GLSL node covers the rest.
+- **Over 60 nodes**: tiling noise, patterns, a tile sampler, blending and colour, blurs, distance fields, flood fill, reaction diffusion, warps, flow maps, lightning, dissolve, normal, AO and curvature. Base material gives a full set of PBR maps from a preset or a few settings. A custom GLSL node covers the rest.
 - **Animation**: the diamond beside any numeric setting animates it over the timeline. Noise `Evolution` from 0 to 1 loops seamlessly.
 - **Preview**: 2D with tiling, channels and pixel values. 3D with displacement and physically based lighting.
 - **Export**: 8 or 16-bit PNG maps up to your GPU's limit, frame sequences, and flipbook sheets with optional RGBA packing.

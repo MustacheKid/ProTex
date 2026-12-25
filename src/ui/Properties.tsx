@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { EASINGS, type Anim } from '../graph/doc'
 import { pictureToUrl } from '../graph/files'
-import { isTex, notify, resetParams, setAnim, setParam, setSettings, setState, useStore, type TexNode } from '../graph/store'
+import { connectOutputs, isTex, notify, resetParams, setAnim, setParam, setSettings, setState, useStore, type TexNode } from '../graph/store'
 import { NODE_MAP } from '../nodes'
 import type { CurvePoint, GradientStop, ParamDef, ParamValue, Vec3 } from '../nodes/types'
 import { sampleCurve, sampleGradient } from '../engine/lut'
@@ -216,9 +216,9 @@ function GraphSettings() {
 export function Properties() {
   const node = useStore((s) => { const sel = s.nodes.filter((n) => n.selected); return sel.length === 1 && isTex(sel[0]) ? sel[0] : null })
   const many = useStore((s) => s.nodes.filter((n) => n.selected).length)
-  const out = useStore((s) => s.previewOut)
+  const out = useStore((s) => s.previewOut), edges = useStore((s) => s.edges)
   if (!node) return <div className="props">{many > 1 ? <><header><h2>{many} nodes selected</h2></header><p className="about">Select one node to edit its settings.</p></> : <GraphSettings />}</div>
-  const def = NODE_MAP.get(node.data.type)!
+  const def = NODE_MAP.get(node.data.type)!, linked = new Set(edges.filter((e) => e.target === node.id).map((e) => e.targetHandle!))
   return (
     <div className="props" key={node.id} style={{ '--cat': CATEGORY_COLOR[def.category] } as React.CSSProperties}>
       <header><h2>{def.label}</h2><button className="icon" title="Reset to defaults" aria-label="Reset to defaults" onClick={() => resetParams(node.id)}><Icon name="reset" /></button></header>
@@ -227,7 +227,10 @@ export function Properties() {
         <div className="row"><div className="head"><label htmlFor="p-out">Output shown in 2D</label></div>
           <select id="p-out" value={out} onChange={(e) => setState({ previewOut: +e.target.value, tab: '2d' })}>{def.outputs.map((o, i) => <option key={o.id} value={i}>{o.label}</option>)}</select></div>
       )}
-      {def.params.filter((p) => !p.showIf || p.showIf(node.data.params)).map((p) => <Control key={p.id} node={node} def={p} />)}
+      {def.outputs.some((o) => o.usage !== undefined) && (
+        <div className="row"><button onClick={() => { connectOutputs(node.id); setState({ tab: '3d' }); setTimeout(() => dispatchEvent(new Event('protex:fit')), 60) }}>Connect to Output nodes</button></div>
+      )}
+      {def.params.filter((p) => !p.showIf || p.showIf(node.data.params, linked)).map((p) => <Control key={p.id} node={node} def={p} />)}
       {!def.params.length && <p className="about">This node has no settings.</p>}
     </div>
   )

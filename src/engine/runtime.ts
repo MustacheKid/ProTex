@@ -1,4 +1,4 @@
-import { frameTime, type DocNode } from '../graph/doc'
+import { frameTime, type DocEdge, type DocNode } from '../graph/doc'
 import { docEdges, docNodes, isTex, state, useStore, type AppNode } from '../graph/store'
 import { NODE_MAP } from '../nodes'
 import { USAGE_KEYS, type Usage } from '../nodes/filters'
@@ -74,6 +74,14 @@ export function collectMaps(nodes: Map<string, DocNode>, ev: Evaluator) {
   return maps
 }
 
+/** Whether a node hands on a DirectX normal map, which the 3D view has to flip. */
+function isDirectX(id: string, nodes: Map<string, DocNode>, edges: DocEdge[]): boolean {
+  const n = nodes.get(id)
+  if (n?.type !== 'basematerial') return n?.type === 'normal' && n.params.format === 1
+  const from = edges.find((e) => e.to === id && e.in === 'normal')
+  return !!from && isDirectX(from.from, nodes, edges)
+}
+
 function tick(now: number) {
   queued = false
   if (busy) return
@@ -112,7 +120,7 @@ function paint() {
   const dpr = Math.min(2, window.devicePixelRatio || 1)
   if (s.tab === '3d') {
     const maps = collectMaps(nodes, evaluator)
-    const flip = edges.some((e) => nodes.get(e.to)?.type === 'output' && nodes.get(e.to)!.params.usage === 1 && nodes.get(e.from)?.type === 'normal' && nodes.get(e.from)!.params.format === 1)
+    const flip = edges.some((e) => nodes.get(e.to)?.type === 'output' && nodes.get(e.to)!.params.usage === 1 && isDirectX(e.from, nodes, edges))
     viewer.view3D(maps, viewport, s.view3d, flip)
   } else {
     const surf = viewedSurface()
