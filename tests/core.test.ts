@@ -49,6 +49,13 @@ describe('files', () => {
     expect(d.settings).toMatchObject({ width: 8192, frames: 32 })
     expect(() => parseDoc({ hello: 1 })).toThrow('not a ProTex')
   })
+  it('converts slope blurs saved with the old intensity scale', () => {
+    const n = { id: 'a', type: 'slopeblur', params: { intensity: 0.5, samples: 64, mode: 2 }, anims: { intensity: { to: -1, ease: 1 } } }
+    const d = parseDoc({ app: 'protex', nodes: [n], edges: [] })
+    expect(d.nodes[0].params).toEqual({ strength: -0.768, samples: 32, mode: 2 })
+    expect(d.nodes[0].anims).toEqual({ strength: { to: 1.536, ease: 1 } })
+    expect(parseDoc(d)).toEqual(d)
+  })
 })
 
 describe('nodes', () => {

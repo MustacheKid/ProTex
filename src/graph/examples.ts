@@ -70,7 +70,7 @@ export const EXAMPLES: { name: string; build: () => Doc; view: Parameters<typeof
     build: () => graph('Old brick wall', [
       ['wall', 'bricks', { cols: 4, rows: 10, gap: 0.12, bevel: 0.16, corner: 0.14, lum: 0.35, seed: 7 }],
       ['chips', 'fractal', { sx: 10, sy: 10, oct: 6, seed: 12 }],
-      ['worn', 'slopeblur', { intensity: 0.45, samples: 20, mode: 1 }, { src: 'wall.height', map: 'chips' }],
+      ['worn', 'slopeblur', { strength: 1.4, samples: 16, mode: 1 }, { src: 'wall.height', map: 'chips' }],
       ['grain', 'fractal', { sx: 20, sy: 20, oct: 6, gain: 0.6, seed: 31 }],
       ['clay', 'blend', { mode: 1, opacity: 0.3 }, { fg: 'grain', bg: 'worn' }],
       ['sand', 'levels', { olo: 0.12, ohi: 0.34 }, { src: 'grain' }],

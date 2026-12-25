@@ -145,6 +145,14 @@ function validParam(def: ParamDef, v: unknown) {
   }
 }
 
+/** Slope blur used to pull the other way on another scale, as `intensity`. Keeps the reach and direction of older graphs. */
+function upgrade(n: DocNode): DocNode {
+  if (n.type !== 'slopeblur' || typeof n.params?.intensity !== 'number') return n
+  const k = -1.536, { intensity, ...params } = n.params, { intensity: a, ...anims } = n.anims ?? {}
+  if (typeof params.samples === 'number') params.samples = Math.min(32, params.samples)
+  return { ...n, params: { ...params, strength: intensity * k }, anims: a ? { ...anims, strength: { ...a, to: a.to * k } } : anims }
+}
+
 /** Reads a saved graph. Unknown nodes, bad values and dangling links are dropped, not trusted. */
 export function parseDoc(input: unknown): Doc {
   const d = input as Partial<Doc> | null
@@ -152,8 +160,8 @@ export function parseDoc(input: unknown): Doc {
   const s: Partial<Settings> = d.settings ?? {}
   const ids = new Set<string>()
   const nodes: DocNode[] = []
-  for (const n of d.nodes) {
-    const def = n && NODE_MAP.get(n.type)
+  for (const old of d.nodes) {
+    const n = old && upgrade(old), def = n && NODE_MAP.get(n.type)
     if (!def || typeof n.id !== 'string' || ids.has(n.id)) continue
     ids.add(n.id)
     const params = defaults(n.type), anims: Record<string, Anim> = {}
