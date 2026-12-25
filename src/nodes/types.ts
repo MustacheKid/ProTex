@@ -28,24 +28,24 @@ export type ParamDef = ParamBase &
     | { kind: 'image'; default: string }
   )
 
-/** `gray` inputs convert colour to luminance. `any` inputs keep whatever arrives. */
+/** `gray` inputs convert colour to luminance. `any` inputs keep whatever arrives. `data` ports only link to each other. */
 export interface InputDef {
   id: string
   label: string
-  kind: 'gray' | 'any'
+  kind: 'gray' | 'any' | 'data'
   /** Value used while nothing is connected. */
   fallback: number
 }
-/** `auto` outputs are colour when any connected `any` input is colour, otherwise greyscale. */
+/** `auto` outputs are colour when any connected `any` input is colour, otherwise greyscale. `data` outputs are unfiltered 32-bit floats. */
 export interface OutputDef {
   id: string
   label: string
-  kind: 'gray' | 'color' | 'auto'
+  kind: 'gray' | 'color' | 'auto' | 'data'
   /** Which material map this is, as an index into `USAGE_KEYS`. */
   usage?: number
 }
 
-export type Category = 'Noise' | 'Pattern' | 'Input' | 'Adjust' | 'Filter' | 'Warp' | 'VFX' | 'Material' | 'Output'
+export type Category = 'Noise' | 'Pattern' | 'Input' | 'Adjust' | 'Filter' | 'Flood fill' | 'Warp' | 'VFX' | 'Material' | 'Output'
 
 /** What a multi-pass node can do. See `evaluator.ts` for the implementation. */
 export interface PassContext {

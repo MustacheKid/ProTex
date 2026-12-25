@@ -107,7 +107,7 @@ export class Evaluator {
 
     const color = def.inputs.some((i) => i.kind === 'any' && inputs.has(i.id) && inputs.get(i.id)!.format !== 'gray')
     const out = def.outputs.map((o, i) => {
-      const format: SurfaceFormat = o.kind === 'gray' || (o.kind === 'auto' && !color) ? 'gray' : 'color'
+      const format: SurfaceFormat = o.kind === 'data' ? 'float' : o.kind === 'gray' || (o.kind === 'auto' && !color) ? 'gray' : 'color'
       const old = prev?.out[i]
       if (old && old.format === format && old.w === w && old.h === h) return old
       if (old) this.g.release(old)

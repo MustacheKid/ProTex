@@ -85,6 +85,29 @@ test('dragging a link onto empty space offers a connected node', async ({ page }
   await expect(page.locator('.react-flow__edge')).toHaveCount(1)
 })
 
+test('flood fill nodes link to shape data on their own', async ({ page }) => {
+  const problems = await open(page)
+  await newGraph(page, '0')
+  await add(page, 'bricks')
+  const library = page.locator('.library')
+  await library.getByRole('button', { name: 'Flood fill', exact: true }).last().click()
+  await library.getByRole('button', { name: 'Flood fill to gradient', exact: true }).click()
+  await expect(page.locator('.react-flow__edge')).toHaveCount(2)
+  await expect(page.locator('.react-flow__edge').last()).toHaveAttribute('data-id', /\.data-.*\.fill$/)
+  // Shape data dropped on empty space offers only the nodes that can read it.
+  await page.locator('.node').filter({ hasText: 'Flood fill' }).first().hover()
+  const h = (await page.locator('.react-flow__handle-right.data').boundingBox())!
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(h.x + 60, h.y + 160, { steps: 6 })
+  await page.mouse.up()
+  await expect(page.locator('.quick .list button')).toHaveCount(8)
+  await page.locator('#quick-search').fill('mapper')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.react-flow__edge')).toHaveCount(3)
+  expect(problems).toEqual([])
+})
+
 test('a base material feeds a full set of Output nodes', async ({ page }) => {
   const problems = await open(page)
   await newGraph(page, '0')

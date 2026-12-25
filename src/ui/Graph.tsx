@@ -66,8 +66,13 @@ export function Graph() {
         onNodeDragStart={(_, n) => startDrag(n)}
         onSelectionDragStart={(_, n) => n[0] && startDrag(n[0])}
         onConnect={(c) => connect(c.source, c.sourceHandle!, c.target, c.targetHandle!)}
-        isValidConnection={(c) => canConnect(c.source, c.target)}
+        isValidConnection={(c) => canConnect(c.source, c.sourceHandle, c.target, c.targetHandle)}
         onConnectEnd={(e, c) => {
+          if (!c.isValid && c.toHandle && c.fromHandle && c.toNode && c.fromNode && c.toHandle.type !== c.fromHandle.type) {
+            const [from, to] = c.fromHandle.type === 'source' ? [c.fromHandle, c.toHandle] : [c.toHandle, c.fromHandle]
+            const data = (h: typeof from, side: 'inputs' | 'outputs') => { const n = state().nodes.find((x) => x.id === h.nodeId); return n?.type === 'tex' && NODE_MAP.get(n.data.type)![side].some((p) => p.id === h.id && p.kind === 'data') }
+            if (data(from, 'outputs') !== data(to, 'inputs')) notify('Shape data links go from a Flood fill node to the nodes named “Flood fill to…”.')
+          }
           if (c.isValid || c.toHandle || !c.fromHandle || !c.fromNode) return
           const p = 'changedTouches' in e ? e.changedTouches[0] : e
           openMenu(p.clientX, p.clientY, { node: c.fromNode.id, handle: c.fromHandle.id!, side: c.fromHandle.type })

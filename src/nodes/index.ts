@@ -1,13 +1,21 @@
 import { ADJUST, FILTERS, MATERIAL, OUTPUTS, WARPS } from './filters'
+import { FLOOD } from './flood'
 import { INPUTS, NOISE, PATTERNS, VFX } from './generators'
-import type { Category, NodeDef, Params } from './types'
+import type { Category, InputDef, NodeDef, OutputDef, Params } from './types'
 
-export const NODES: NodeDef[] = [...NOISE, ...PATTERNS, ...INPUTS, ...ADJUST, ...FILTERS, ...WARPS, ...VFX, ...MATERIAL, ...OUTPUTS]
+export const NODES: NodeDef[] = [...NOISE, ...PATTERNS, ...INPUTS, ...ADJUST, ...FILTERS, ...FLOOD, ...WARPS, ...VFX, ...MATERIAL, ...OUTPUTS]
 export const NODE_MAP = new Map(NODES.map((n) => [n.type, n]))
-export const CATEGORIES: Category[] = ['Noise', 'Pattern', 'Input', 'Adjust', 'Filter', 'Warp', 'VFX', 'Material', 'Output']
+export const CATEGORIES: Category[] = ['Noise', 'Pattern', 'Input', 'Adjust', 'Filter', 'Flood fill', 'Warp', 'VFX', 'Material', 'Output']
 
 export function defaults(type: string): Params {
   return Object.fromEntries(NODE_MAP.get(type)!.params.map((p) => [p.id, structuredClone(p.default)]))
+}
+
+/** Shape data only makes sense to the nodes that read it, so those ports link to each other and nothing else. */
+export const fits = (out: Pick<OutputDef, 'kind'>, input: Pick<InputDef, 'kind'>) => (out.kind === 'data') === (input.kind === 'data')
+export function portsFit(fromType: string, out: string, toType: string, input: string): boolean {
+  const o = NODE_MAP.get(fromType)?.outputs.find((x) => x.id === out), i = NODE_MAP.get(toType)?.inputs.find((x) => x.id === input)
+  return !!o && !!i && fits(o, i)
 }
 
 export function searchNodes(query: string): NodeDef[] {

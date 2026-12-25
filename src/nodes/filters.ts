@@ -206,28 +206,6 @@ export const FILTERS: NodeDef[] = [
     },
   },
   {
-    type: 'floodfill', label: 'Flood fill', category: 'Filter', keywords: 'islands random per shape stones id segments', description: 'Finds every separate white island and gives each one its own random value, gradient or size.', inputs: [gray('src', 'Mask')],
-    outputs: [{ id: 'rand', label: 'Random per island', kind: 'gray' }, { id: 'grad', label: 'Random slope', kind: 'gray' }, { id: 'size', label: 'Island size', kind: 'gray' }, { id: 'uv', label: 'Island UV', kind: 'color' }],
-    params: [float('cut', 'Threshold', 0.1, 0, 1), seed()],
-    shaders: {
-      mask: `vec4 run(vec2 uv) { return grey(G_src(uv) > cut ? 1. : 0.); }`,
-      show: `vec4 run(vec2 uv) {
-        ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(tA, p, 0); if (a.x < .5) return vec4(0, 0, 0, uOut == 3 ? 0. : 1.);
-        vec4 b = texelFetch(tB, p, 0); vec3 h = hash3(ivec3(int(a.x), 5, seed));
-        if (uOut == 0) return grey(.05 + .95 * h.x); if (uOut == 2) return grey(b.x);
-        vec2 q = a.yz; if (uOut == 3) return vec4(q, 0, 1);
-        float t = h.y * TAU; return grey(sat(.5 + dot(q - .5, vec2(cos(t), sin(t)))));
-      }`,
-    },
-    passes(c) {
-      const m = c.temp('gray')
-      c.draw('mask', m)
-      const { info, size } = islands(c.read(m), c.w, c.h)
-      const a = c.uploadFloat(info, c.w, c.h), b = c.uploadFloat(size, c.w, c.h)
-      c.out.forEach((o) => c.draw('show', o, { a, b }))
-    },
-  },
-  {
     type: 'kuwahara', label: 'Painterly', category: 'Filter', keywords: 'kuwahara oil paint stylize smooth', description: 'Brush-like smoothing that keeps edges.', inputs: src, outputs: outAuto,
     params: [int('radius', 'Brush size', 5, 1, 12), float('spacing', 'Spread', 1, 0.5, 4)],
     frag: `vec4 run(vec2 uv) {
@@ -450,57 +428,3 @@ export const OUTPUTS: NodeDef[] = [
 ]
 export const USAGE_KEYS = ['basecolor', 'normal', 'roughness', 'metallic', 'height', 'ao', 'emissive', 'opacity', 'other'] as const
 export type Usage = (typeof USAGE_KEYS)[number]
-
-/**
- * Labels connected regions of a mask, wrapping at the borders so tiling shapes stay whole.
- * `info` holds id, local u, local v per pixel. `size` holds the relative island size.
- */
-export function islands(mask: Float32Array, w: number, h: number) {
-  const n = w * h
-  const parent = new Int32Array(n).fill(-1)
-  const find = (i: number) => {
-    while (parent[i] !== i) i = parent[i] = parent[parent[i]]
-    return i
-  }
-  const on = (i: number) => mask[i * 4] > 0.5
-  for (let i = 0; i < n; i++) if (on(i)) parent[i] = i
-  const join = (a: number, b: number) => {
-    if (!on(a) || !on(b)) return
-    const x = find(a), y = find(b)
-    if (x !== y) parent[Math.max(x, y)] = Math.min(x, y)
-  }
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x
-      join(i, y * w + ((x + 1) % w))
-      join(i, ((y + 1) % h) * w + x)
-    }
-  // Bounds are measured relative to each root, so an island crossing a border is not split.
-  const box = new Map<number, [number, number, number, number, number]>()
-  const rel = (d: number, size: number) => (d > size / 2 ? d - size : d < -size / 2 ? d + size : d)
-  const at = (i: number, r: number): [number, number] => [rel((i % w) - (r % w), w), rel(((i / w) | 0) - ((r / w) | 0), h)]
-  for (let i = 0; i < n; i++) {
-    if (!on(i)) continue
-    const r = find(i), [x, y] = at(i, r), b = box.get(r)
-    if (!b) box.set(r, [x, y, x, y, 1])
-    else {
-      if (x < b[0]) b[0] = x
-      if (y < b[1]) b[1] = y
-      if (x > b[2]) b[2] = x
-      if (y > b[3]) b[3] = y
-      b[4]++
-    }
-  }
-  let biggest = 1
-  for (const b of box.values()) biggest = Math.max(biggest, Math.sqrt(b[4]))
-  const info = new Float32Array(n * 4), size = new Float32Array(n * 4)
-  for (let i = 0; i < n; i++) {
-    if (!on(i)) continue
-    const r = find(i), b = box.get(r)!, [x, y] = at(i, r)
-    info[i * 4] = r + 1
-    info[i * 4 + 1] = (x - b[0]) / Math.max(1, b[2] - b[0])
-    info[i * 4 + 2] = (y - b[1]) / Math.max(1, b[3] - b[1])
-    size[i * 4] = Math.sqrt(b[4]) / biggest
-  }
-  return { info, size, count: box.size }
-}

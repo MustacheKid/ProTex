@@ -68,6 +68,7 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bord
 .node .react-flow__handle { width: 11px; height: 11px; border: 2px solid #1b1b1b; background: #c9c9c5; }
 .node .react-flow__handle.gray { background: #8e8e8b; }
 .node .react-flow__handle.color { background: conic-gradient(#f0816c, #e8cf6a, #7cc98a, #6fa6e8, #c98be0, #f0816c); }
+.node .react-flow__handle.data { background: #5fd0c0; border-radius: 3px; }
 .node .react-flow__handle::after { content: ''; position: absolute; inset: -7px; }
 .node .react-flow__handle span { position: absolute; top: 50%; transform: translateY(-50%); background: #111; color: #eee; font-size: 11px; padding: 1px 6px; border-radius: 3px; white-space: nowrap; pointer-events: none; opacity: 0; z-index: 5; }
 .node .react-flow__handle-left span { right: 13px; }

@@ -18,7 +18,8 @@ npm run test:e2e       # browser tests (run `npx playwright install chromium` on
 
 ## What it does
 
-- **Over 60 nodes**: tiling noise, patterns, a tile sampler, blending and colour, blurs, distance fields, flood fill, reaction diffusion, warps, flow maps, lightning, dissolve, normal, AO and curvature. Base material gives a full set of PBR maps from a preset or a few settings. A custom GLSL node covers the rest.
+- **Over 70 nodes**: tiling noise, patterns, a tile sampler, blending and colour, blurs, distance fields, reaction diffusion, warps, flow maps, lightning, dissolve, normal, AO and curvature. Base material gives a full set of PBR maps from a preset or a few settings. A custom GLSL node covers the rest.
+- **Flood fill**: finds every separate shape in a mask, then gives each one its own gradient, random grey or colour, sampled colour, size, position, number, or a picture placed inside it. Link the `Shape data` output to any of the "Flood fill to…" nodes.
 - **Animation**: the diamond beside any numeric setting animates it over the timeline. Noise `Evolution` from 0 to 1 loops seamlessly.
 - **Sliders**: double-click or double-tap one to put it back to its default. Undo brings the old value back.
 - **Preview**: 2D with tiling, channels and pixel values. 3D with displacement and physically based lighting.
@@ -46,6 +47,6 @@ Add an entry to one of the lists in `src/nodes`. This is a complete node:
 }
 ```
 
-For each input `x`, `S_x(uv)` reads colour, `G_x(uv)` reads greyscale and `has_x` says whether it is connected. Settings become uniforms with the same name. Nodes that need several passes use `shaders` and `passes` instead of `frag`; see `blur`. The browser tests compile every node automatically.
+For each input `x`, `S_x(uv)` reads colour, `G_x(uv)` reads greyscale and `has_x` says whether it is connected. Settings become uniforms with the same name. Flood fill nodes take a `data` input and read it with `cell()`; see `src/nodes/flood.ts`. Nodes that need several passes use `shaders` and `passes` instead of `frag`; see `blur`. The browser tests compile every node automatically.
 
 The node menu shows a thumbnail of each node. Add a small sample graph for the new node to `scripts/thumbs.mjs`, run `npm run thumbs`, and commit `src/assets`. Do the same when a change alters how a node looks. The thumbnails are drawn ahead of time so that opening the menu costs no GPU work.
